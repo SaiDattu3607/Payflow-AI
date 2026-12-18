@@ -1,5 +1,7 @@
+import { lazy, Suspense } from "react";
 import { createBrowserRouter, RouterProvider } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
+import { DashboardLayout } from "./layouts/DashboardLayout";
 import { ProtectedRoute } from "./layouts/ProtectedRoute";
 import { PublicOnlyRoute } from "./layouts/PublicOnlyRoute";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -7,6 +9,18 @@ import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
 import { RoutePlaceholderPage } from "./pages/RoutePlaceholderPage";
 import { HomeRedirect } from "./layouts/HomeRedirect";
+import { WalletPage } from "./pages/WalletPage";
+
+const TransactionsPage = lazy(() =>
+  import("./pages/TransactionsPage").then(({ TransactionsPage }) => ({
+    default: TransactionsPage,
+  })),
+);
+const AnalyticsPage = lazy(() =>
+  import("./pages/AnalyticsPage").then(({ AnalyticsPage }) => ({
+    default: AnalyticsPage,
+  })),
+);
 
 const router = createBrowserRouter([
   {
@@ -23,20 +37,33 @@ const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
     children: [
-      { path: "/dashboard", element: <DashboardPage /> },
       {
-        path: "/wallet/*",
-        element: <RoutePlaceholderPage title="Wallet" />,
+        element: <DashboardLayout />,
+        children: [
+          { path: "/dashboard", element: <DashboardPage /> },
+          { path: "/wallet/*", element: <WalletPage /> },
+          {
+            path: "/transactions/*",
+            element: (
+              <Suspense fallback={<PageLoadingFallback />}>
+                <TransactionsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: "/analytics/*",
+            element: (
+              <Suspense fallback={<PageLoadingFallback />}>
+                <AnalyticsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: "/ai/*",
+            element: <RoutePlaceholderPage title="AI Assistant" />,
+          },
+        ],
       },
-      {
-        path: "/transactions/*",
-        element: <RoutePlaceholderPage title="Transactions" />,
-      },
-      {
-        path: "/analytics/*",
-        element: <RoutePlaceholderPage title="Analytics" />,
-      },
-      { path: "/ai/*", element: <RoutePlaceholderPage title="AI assistant" /> },
     ],
   },
   {
@@ -44,6 +71,18 @@ const router = createBrowserRouter([
     element: <HomeRedirect />,
   },
 ]);
+
+function PageLoadingFallback() {
+  return (
+    <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+      <div
+        className="h-52 animate-pulse rounded-2xl bg-slate-200"
+        role="status"
+        aria-label="Loading page"
+      />
+    </main>
+  );
+}
 
 export function App() {
   return (

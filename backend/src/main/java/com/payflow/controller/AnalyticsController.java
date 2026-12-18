@@ -38,7 +38,8 @@ public class AnalyticsController {
     @GetMapping("/monthly-trend")
     public MonthlyTrendResponse monthlyTrend(
             @AuthenticationPrincipal PayflowUserDetails user,
-            @RequestParam(defaultValue = "6") int months) {
-        return analyticsService.monthlyTrend(user.getUserId(), months);
+            @RequestParam(defaultValue = "6") int months,
+            @RequestParam(required = false) String throughMonth) {
+        return analyticsService.monthlyTrend(user.getUserId(), months, throughMonth);
     }
 }

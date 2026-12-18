@@ -78,10 +78,15 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public MonthlyTrendResponse monthlyTrend(UUID userId, int months) {
+        return monthlyTrend(userId, months, null);
+    }
+
+    @Transactional(readOnly = true)
+    public MonthlyTrendResponse monthlyTrend(UUID userId, int months, String requestedThroughMonth) {
         if (months < 1 || months > 24) {
             throw new InvalidRequestException("Months must be between 1 and 24");
         }
-        YearMonth throughMonth = YearMonth.now(ZoneOffset.UTC);
+        YearMonth throughMonth = parseMonth(requestedThroughMonth);
         YearMonth fromMonth = throughMonth.minusMonths(months - 1L);
         Map<YearMonth, MonthlyTrendProjection> totalsByMonth = new HashMap<>();
         for (MonthlyTrendProjection row : transactionRepository.monthlyTrend(

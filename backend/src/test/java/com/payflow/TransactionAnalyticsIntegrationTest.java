@@ -87,6 +87,16 @@ class TransactionAnalyticsIntegrationTest {
         accessToken = login(email);
     }
 
+    @Test
+    void listsDatabaseCategoriesForTransactionFilters() throws Exception {
+        JsonNode categories = getJson("/api/categories", accessToken);
+
+        assertThat(categories.isArray()).isTrue();
+        assertThat(categories.size()).isEqualTo(11);
+        assertThat(categories.findValuesAsText("name")).contains("Food", "Income");
+        assertThat(categories.get(0).path("id").asLong()).isPositive();
+    }
+
     @AfterEach
     void removeTestTransactionsAndUsers() {
         for (UUID userId : createdUserIds) {
@@ -230,6 +240,9 @@ class TransactionAnalyticsIntegrationTest {
         JsonNode summary = getJson("/api/analytics/summary?month=" + currentMonth, accessToken);
         JsonNode categories = getJson("/api/analytics/categories?month=" + currentMonth, accessToken);
         JsonNode trend = getJson("/api/analytics/monthly-trend?months=3", accessToken);
+        JsonNode previousMonthTrend = getJson(
+                "/api/analytics/monthly-trend?months=3&throughMonth=" + previousMonth,
+                accessToken);
 
         assertThat(summary.path("totalIncome").decimalValue()).isEqualByComparingTo(new BigDecimal("100.00"));
         assertThat(summary.path("totalSpending").decimalValue()).isEqualByComparingTo(new BigDecimal("30.00"));
@@ -254,6 +267,11 @@ class TransactionAnalyticsIntegrationTest {
                 .isEqualByComparingTo(new BigDecimal("100.00"));
         assertThat(trend.path("trend").get(2).path("spending").decimalValue())
                 .isEqualByComparingTo(new BigDecimal("30.00"));
+        assertThat(previousMonthTrend.path("throughMonth").asText()).isEqualTo(previousMonth.toString());
+        assertThat(previousMonthTrend.path("trend").get(2).path("month").asText())
+                .isEqualTo(previousMonth.toString());
+        assertThat(previousMonthTrend.path("trend").get(2).path("income").decimalValue())
+                .isEqualByComparingTo(new BigDecimal("50.00"));
     }
 
     @Test

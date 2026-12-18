@@ -39,6 +39,28 @@ export interface WalletResponse {
   updatedAt: string;
 }
 
+export interface DepositRequest {
+  amount: string;
+  description: string | null;
+}
+
+export interface TransferRequest {
+  recipientEmail: string;
+  amount: string;
+  description: string | null;
+}
+
+export interface TransactionResponse {
+  transactionId: string;
+  type: TransactionType;
+  sender: string | null;
+  receiver: string;
+  amount: number;
+  status: TransactionStatus;
+  description: string | null;
+  createdAt: string;
+}
+
 export type TransactionType = "DEPOSIT" | "TRANSFER";
 export type TransactionStatus = "PENDING" | "COMPLETED" | "FAILED";
 export type TransactionDirection = "INCOMING" | "OUTGOING";
@@ -68,6 +90,22 @@ export interface TransactionPageResponse {
   totalElements: number;
   totalPages: number;
   last: boolean;
+}
+
+export interface CategoryOptionResponse {
+  id: number;
+  name: string;
+}
+
+export interface TransactionQueryParams {
+  page?: number;
+  size?: number;
+  search?: string;
+  from?: string;
+  to?: string;
+  type?: TransactionType;
+  status?: TransactionStatus;
+  categoryId?: number;
 }
 
 export interface AnalyticsSummaryResponse {
