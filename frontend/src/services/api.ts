@@ -2,9 +2,13 @@ import axios, { type AxiosError } from "axios";
 import { authToken } from "../utils/authToken";
 import type { ApiErrorResponse } from "../types/api";
 
-const apiBaseUrl =
-  import.meta.env.VITE_API_BASE_URL?.replace(/\/+$/, "") ||
-  "http://localhost:8080";
+const configuredApiBaseUrl = import.meta.env.VITE_API_BASE_URL?.trim();
+
+if (!configuredApiBaseUrl) {
+  throw new Error("VITE_API_BASE_URL must be configured before starting the app.");
+}
+
+const apiBaseUrl = configuredApiBaseUrl.replace(/\/+$/, "");
 
 export class ApiError extends Error {
   constructor(

@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${PORT:${SERVER_PORT:8080}}
 
 spring:
   application:
@@ -8,9 +8,9 @@ spring:
     exclude:
       - org.springframework.boot.autoconfigure.security.servlet.UserDetailsServiceAutoConfiguration
   datasource:
-    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/payflow}
-    username: ${DATABASE_USERNAME:payflow_dev}
-    password: ${DATABASE_PASSWORD:}
+    url: ${SPRING_DATASOURCE_URL:${DATABASE_URL:jdbc:postgresql://localhost:5432/payflow}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DATABASE_USERNAME:payflow_dev}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DATABASE_PASSWORD:}}
   jpa:
     open-in-view: false
     hibernate:
@@ -46,4 +46,4 @@ app:
     connect-timeout: ${GEMINI_CONNECT_TIMEOUT:3s}
     read-timeout: ${GEMINI_READ_TIMEOUT:25s}
   cors:
-    allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:${ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}}
