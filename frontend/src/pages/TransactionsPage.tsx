@@ -400,7 +400,7 @@ export function TransactionsPage() {
                       </p>
                     </td>
                     <td className="px-4 py-4 text-sm text-muted">
-                      {transaction.category ?? "Uncategorized"}
+                      {transaction.category ?? "Other"}
                     </td>
                     <td className="px-4 py-4 text-sm text-muted">
                       {transaction.type === "DEPOSIT" ? "Deposit" : "Transfer"}

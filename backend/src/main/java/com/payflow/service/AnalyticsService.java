@@ -38,7 +38,7 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public AnalyticsSummaryResponse summary(UUID userId, String requestedMonth) {
-        YearMonth month = parseMonth(requestedMonth);
+        YearMonth month = resolveMonth(requestedMonth);
         YearMonth previousMonth = month.minusMonths(1);
         MonthlyTotalsProjection current = totals(userId, month);
         MonthlyTotalsProjection previous = totals(userId, previousMonth);
@@ -67,7 +67,7 @@ public class AnalyticsService {
 
     @Transactional(readOnly = true)
     public CategorySpendingResponse categories(UUID userId, String requestedMonth) {
-        YearMonth month = parseMonth(requestedMonth);
+        YearMonth month = resolveMonth(requestedMonth);
         List<CategorySpendingItem> categories = transactionRepository.summarizeSpendingByCategory(
                         userId, startOfMonth(month), startOfMonth(month.plusMonths(1)))
                 .stream()
@@ -86,7 +86,7 @@ public class AnalyticsService {
         if (months < 1 || months > 24) {
             throw new InvalidRequestException("Months must be between 1 and 24");
         }
-        YearMonth throughMonth = parseMonth(requestedThroughMonth);
+        YearMonth throughMonth = resolveMonth(requestedThroughMonth);
         YearMonth fromMonth = throughMonth.minusMonths(months - 1L);
         Map<YearMonth, MonthlyTrendProjection> totalsByMonth = new HashMap<>();
         for (MonthlyTrendProjection row : transactionRepository.monthlyTrend(
@@ -116,7 +116,7 @@ public class AnalyticsService {
         return new CategorySpendingItem(projection.getCategory(), value(projection.getAmount()));
     }
 
-    private YearMonth parseMonth(String value) {
+    public YearMonth resolveMonth(String value) {
         if (value == null || value.isBlank()) {
             return YearMonth.now(ZoneOffset.UTC);
         }

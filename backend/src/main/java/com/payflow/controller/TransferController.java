@@ -4,6 +4,8 @@ import com.payflow.dto.TransactionResponse;
 import com.payflow.dto.TransferRequest;
 import com.payflow.security.PayflowUserDetails;
 import com.payflow.service.IdempotentTransactionResult;
+import com.payflow.service.TransactionCategorizationService;
+import com.payflow.service.TransferCategorization;
 import com.payflow.service.WalletService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -20,9 +22,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class TransferController {
 
     private final WalletService walletService;
+    private final TransactionCategorizationService categorizationService;
 
-    public TransferController(WalletService walletService) {
+    public TransferController(
+            WalletService walletService, TransactionCategorizationService categorizationService) {
         this.walletService = walletService;
+        this.categorizationService = categorizationService;
     }
 
     @PostMapping
@@ -30,8 +35,13 @@ public class TransferController {
             @AuthenticationPrincipal PayflowUserDetails user,
             @Valid @RequestBody TransferRequest request,
             @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey) {
-        IdempotentTransactionResult result =
-                walletService.transfer(user.getUserId(), request, idempotencyKey);
+        TransferCategorization categorization = categorizationService.categorize(request);
+        IdempotentTransactionResult result = walletService.transfer(
+                user.getUserId(),
+                request,
+                idempotencyKey,
+                categorization.categoryName(),
+                categorization.automatic());
         return ResponseEntity.status(result.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
                 .body(result.transaction());
     }

@@ -63,6 +63,12 @@ public class GlobalExceptionHandler {
         return error(HttpStatus.NOT_FOUND, "WALLET_NOT_FOUND", exception.getMessage(), request);
     }
 
+    @ExceptionHandler(AiServiceException.class)
+    public ResponseEntity<ApiErrorResponse> handleAiServiceFailure(
+            AiServiceException exception, HttpServletRequest request) {
+        return error(exception.getStatus(), exception.getCode(), exception.getMessage(), request);
+    }
+
     @ExceptionHandler(SelfTransferException.class)
     public ResponseEntity<ApiErrorResponse> handleSelfTransfer(
             SelfTransferException exception, HttpServletRequest request) {

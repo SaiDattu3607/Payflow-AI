@@ -56,7 +56,7 @@ public interface WalletTransactionRepository
             @Param("toExclusive") java.time.Instant toExclusive);
 
     @Query(value = """
-            SELECT COALESCE(c.name, 'Uncategorized') AS category, SUM(t.amount) AS amount
+            SELECT COALESCE(c.name, 'Other') AS category, SUM(t.amount) AS amount
             FROM transactions t
             LEFT JOIN categories c ON c.id = t.category_id
             WHERE t.sender_id = :userId
@@ -65,12 +65,87 @@ public interface WalletTransactionRepository
                 AND t.created_at >= :fromInclusive
                 AND t.created_at < :toExclusive
             GROUP BY c.name
-            ORDER BY SUM(t.amount) DESC, COALESCE(c.name, 'Uncategorized')
+            ORDER BY SUM(t.amount) DESC, COALESCE(c.name, 'Other')
             """, nativeQuery = true)
     java.util.List<CategorySpendingProjection> summarizeSpendingByCategory(
             @Param("userId") UUID userId,
             @Param("fromInclusive") java.time.Instant fromInclusive,
             @Param("toExclusive") java.time.Instant toExclusive);
+
+    @Query(value = """
+            SELECT
+                COALESCE(c.name, 'Other') AS category,
+                COALESCE(SUM(CASE
+                    WHEN t.created_at >= :currentFrom AND t.created_at < :toExclusive THEN t.amount
+                    ELSE 0
+                END), 0) AS "currentSpending",
+                COALESCE(SUM(CASE
+                    WHEN t.created_at >= :previousFrom AND t.created_at < :currentFrom THEN t.amount
+                    ELSE 0
+                END), 0) AS "previousSpending",
+                COUNT(DISTINCT CASE
+                    WHEN t.created_at >= :recentFrom AND t.created_at < :toExclusive
+                    THEN DATE_TRUNC('month', t.created_at AT TIME ZONE 'UTC')
+                END) AS "activeMonths",
+                COUNT(*) AS "recentTransactionCount"
+            FROM transactions t
+            LEFT JOIN categories c ON c.id = t.category_id
+            WHERE t.sender_id = :userId
+                AND t.transaction_type = 'TRANSFER'
+                AND t.status = 'COMPLETED'
+                AND t.created_at >= :recentFrom
+                AND t.created_at < :toExclusive
+            GROUP BY c.name
+            ORDER BY "currentSpending" DESC, category
+            """, nativeQuery = true)
+    java.util.List<CategorySpendingInsightProjection> categorySpendingInsights(
+            @Param("userId") UUID userId,
+            @Param("recentFrom") java.time.Instant recentFrom,
+            @Param("previousFrom") java.time.Instant previousFrom,
+            @Param("currentFrom") java.time.Instant currentFrom,
+            @Param("toExclusive") java.time.Instant toExclusive);
+
+    @Query(value = """
+            WITH historical_category_stats AS (
+                SELECT
+                    category_id,
+                    AVG(amount) AS historical_average,
+                    COALESCE(STDDEV_POP(amount), 0) AS historical_standard_deviation,
+                    COUNT(*) AS historical_sample_size
+                FROM transactions
+                WHERE sender_id = :userId
+                    AND transaction_type = 'TRANSFER'
+                    AND status = 'COMPLETED'
+                    AND created_at >= :historyFrom
+                    AND created_at < :monthStart
+                GROUP BY category_id
+                HAVING COUNT(*) >= 3
+            )
+            SELECT
+                COALESCE(c.name, 'Other') AS category,
+                t.amount AS amount,
+                (t.created_at AT TIME ZONE 'UTC')::date AS "transactionDate",
+                stats.historical_average AS "historicalAverage",
+                stats.historical_standard_deviation AS "historicalStandardDeviation",
+                stats.historical_sample_size AS "historicalSampleSize"
+            FROM transactions t
+            JOIN historical_category_stats stats
+                ON t.category_id IS NOT DISTINCT FROM stats.category_id
+            LEFT JOIN categories c ON c.id = t.category_id
+            WHERE t.sender_id = :userId
+                AND t.transaction_type = 'TRANSFER'
+                AND t.status = 'COMPLETED'
+                AND t.created_at >= :monthStart
+                AND t.created_at < :monthEnd
+                AND t.amount > stats.historical_average + 2 * stats.historical_standard_deviation
+            ORDER BY t.amount DESC
+            LIMIT 10
+            """, nativeQuery = true)
+    java.util.List<PotentiallyUnusualTransactionProjection> findPotentiallyUnusualSpending(
+            @Param("userId") UUID userId,
+            @Param("historyFrom") java.time.Instant historyFrom,
+            @Param("monthStart") java.time.Instant monthStart,
+            @Param("monthEnd") java.time.Instant monthEnd);
 
     @Query(value = """
             SELECT
@@ -108,6 +183,32 @@ public interface WalletTransactionRepository
         String getCategory();
 
         java.math.BigDecimal getAmount();
+    }
+
+    interface CategorySpendingInsightProjection {
+        String getCategory();
+
+        java.math.BigDecimal getCurrentSpending();
+
+        java.math.BigDecimal getPreviousSpending();
+
+        Long getActiveMonths();
+
+        Long getRecentTransactionCount();
+    }
+
+    interface PotentiallyUnusualTransactionProjection {
+        String getCategory();
+
+        java.math.BigDecimal getAmount();
+
+        java.time.LocalDate getTransactionDate();
+
+        java.math.BigDecimal getHistoricalAverage();
+
+        java.math.BigDecimal getHistoricalStandardDeviation();
+
+        Long getHistoricalSampleSize();
     }
 
     interface MonthlyTrendProjection {

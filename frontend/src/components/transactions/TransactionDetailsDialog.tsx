@@ -160,7 +160,7 @@ export function TransactionDetailsDialog({
               />
               <DetailRow
                 label="Category"
-                value={transaction.category || "Uncategorized"}
+                value={transaction.category || "Other"}
               />
               <DetailRow label="Status" value={transaction.status} />
             </dl>

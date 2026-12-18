@@ -7,7 +7,6 @@ import { PublicOnlyRoute } from "./layouts/PublicOnlyRoute";
 import { DashboardPage } from "./pages/DashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { RegisterPage } from "./pages/RegisterPage";
-import { RoutePlaceholderPage } from "./pages/RoutePlaceholderPage";
 import { HomeRedirect } from "./layouts/HomeRedirect";
 import { WalletPage } from "./pages/WalletPage";
 
@@ -19,6 +18,11 @@ const TransactionsPage = lazy(() =>
 const AnalyticsPage = lazy(() =>
   import("./pages/AnalyticsPage").then(({ AnalyticsPage }) => ({
     default: AnalyticsPage,
+  })),
+);
+const AiPage = lazy(() =>
+  import("./pages/AiPage").then(({ AiPage }) => ({
+    default: AiPage,
   })),
 );
 
@@ -60,7 +64,11 @@ const router = createBrowserRouter([
           },
           {
             path: "/ai/*",
-            element: <RoutePlaceholderPage title="AI Assistant" />,
+            element: (
+              <Suspense fallback={<PageLoadingFallback />}>
+                <AiPage />
+              </Suspense>
+            ),
           },
         ],
       },

@@ -36,7 +36,7 @@ public record TransactionHistoryResponse(
                 party(receiver),
                 direction,
                 transaction.getTransactionType(),
-                transaction.getCategory() == null ? null : transaction.getCategory().getName(),
+                transaction.getCategory() == null ? "Other" : transaction.getCategory().getName(),
                 transaction.getDescription(),
                 transaction.getStatus(),
                 transaction.getCreatedAt());

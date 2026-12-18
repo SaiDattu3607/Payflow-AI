@@ -155,6 +155,29 @@ class WalletIntegrationTest {
     }
 
     @Test
+    void categorizesDepositsAndCommonOutgoingTransfers() throws Exception {
+        User recipient = createUser();
+        MvcResult depositResult = deposit("100.00", uniqueKey());
+        MvcResult transferResult = transfer(recipient, "25.00", uniqueKey(), "Uber ride");
+
+        assertThat(transactionCategory(depositResult)).isEqualTo("Income");
+        assertThat(transactionCategory(transferResult)).isEqualTo("Transport");
+    }
+
+    @Test
+    void completesTransferWithOtherCategoryForAnAmbiguousDescription() throws Exception {
+        User recipient = createUser();
+        deposit("100.00", uniqueKey());
+
+        MvcResult result = transfer(recipient, "25.00", uniqueKey(), "Unrecognized charge at kiosk 491");
+
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        assertThat(transactionCategory(result)).isEqualTo("Other");
+        assertBalance(sender, "75.00");
+        assertBalance(recipient, "25.00");
+    }
+
+    @Test
     void rejectsTransferWhenBalanceIsInsufficientWithoutChangingEitherWallet() throws Exception {
         User recipient = createUser();
 
@@ -391,17 +414,38 @@ class WalletIntegrationTest {
     }
 
     private MvcResult transfer(User recipient, String amount, String key) throws Exception {
-        return transfer(recipient.getEmail(), amount, key);
+        return transfer(recipient.getEmail(), amount, key, "Test transfer");
+    }
+
+    private MvcResult transfer(User recipient, String amount, String key, String description) throws Exception {
+        return transfer(recipient.getEmail(), amount, key, description);
     }
 
     private MvcResult transfer(String recipientEmail, String amount, String key) throws Exception {
+        return transfer(recipientEmail, amount, key, "Test transfer");
+    }
+
+    private MvcResult transfer(String recipientEmail, String amount, String key, String description) throws Exception {
         return mockMvc.perform(post("/api/transfers")
                         .header("Authorization", bearerToken())
                         .header("Idempotency-Key", key)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json(new TransferRequest(
-                                recipientEmail, new BigDecimal(amount), "Test transfer"))))
+                                recipientEmail, new BigDecimal(amount), description))))
                 .andReturn();
+    }
+
+    private String transactionCategory(MvcResult transactionResult) throws Exception {
+        String transactionId = objectMapper.readTree(transactionResult.getResponse().getContentAsString())
+                .path("transactionId")
+                .asText();
+        MvcResult detail = mockMvc.perform(get("/api/transactions/" + transactionId)
+                        .header("Authorization", bearerToken()))
+                .andReturn();
+        assertThat(detail.getResponse().getStatus()).isEqualTo(200);
+        return objectMapper.readTree(detail.getResponse().getContentAsString())
+                .path("category")
+                .asText();
     }
 
     private User createUser() {

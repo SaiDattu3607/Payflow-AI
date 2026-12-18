@@ -124,6 +124,25 @@ public class WalletService {
     @Transactional
     public IdempotentTransactionResult transfer(
             UUID senderId, TransferRequest request, String idempotencyKey) {
+        return transferInternal(senderId, request, idempotencyKey, null, false);
+    }
+
+    @Transactional
+    public IdempotentTransactionResult transfer(
+            UUID senderId,
+            TransferRequest request,
+            String idempotencyKey,
+            String automaticCategoryName,
+            boolean automaticCategory) {
+        return transferInternal(senderId, request, idempotencyKey, automaticCategoryName, automaticCategory);
+    }
+
+    private IdempotentTransactionResult transferInternal(
+            UUID senderId,
+            TransferRequest request,
+            String idempotencyKey,
+            String automaticCategoryName,
+            boolean automaticCategory) {
         String key = validateIdempotencyKey(idempotencyKey);
         String recipientEmail = normalizeEmail(request.recipientEmail());
         String description = normalizeDescription(request.description());
@@ -140,7 +159,8 @@ public class WalletService {
                         transaction.getReceiver().getId(),
                         request.categoryId(),
                         request.amount(),
-                        description);
+                        description,
+                        !automaticCategory);
             }
             throw new IdempotencyConflictException();
         }
@@ -150,7 +170,7 @@ public class WalletService {
         if (senderId.equals(recipient.getId())) {
             throw new SelfTransferException();
         }
-        Category category = resolveTransferCategory(request.categoryId());
+        Category category = resolveTransferCategory(request.categoryId(), automaticCategoryName);
 
         Map<UUID, Wallet> lockedWallets =
                 lockWallets(List.of(senderId, recipient.getId()));
@@ -169,7 +189,8 @@ public class WalletService {
                     recipient.getId(),
                     request.categoryId(),
                     request.amount(),
-                    description);
+                    description,
+                    !automaticCategory);
         }
 
         if (senderWallet.getBalance().compareTo(request.amount()) < 0) {
@@ -210,12 +231,32 @@ public class WalletService {
             Long expectedCategoryId,
             BigDecimal expectedAmount,
             String expectedDescription) {
+        return replayOrConflict(
+                existing,
+                expectedType,
+                expectedSenderId,
+                expectedReceiverId,
+                expectedCategoryId,
+                expectedAmount,
+                expectedDescription,
+                true);
+    }
+
+    private IdempotentTransactionResult replayOrConflict(
+            WalletTransaction existing,
+            TransactionType expectedType,
+            UUID expectedSenderId,
+            UUID expectedReceiverId,
+            Long expectedCategoryId,
+            BigDecimal expectedAmount,
+            String expectedDescription,
+            boolean compareCategory) {
         UUID actualSenderId = existing.getSender() == null ? null : existing.getSender().getId();
         Long actualCategoryId = existing.getCategory() == null ? null : existing.getCategory().getId();
         boolean matches = existing.getTransactionType() == expectedType
                 && Objects.equals(actualSenderId, expectedSenderId)
                 && Objects.equals(existing.getReceiver().getId(), expectedReceiverId)
-                && Objects.equals(actualCategoryId, expectedCategoryId)
+                && (!compareCategory || Objects.equals(actualCategoryId, expectedCategoryId))
                 && existing.getAmount().compareTo(expectedAmount) == 0
                 && Objects.equals(existing.getDescription(), expectedDescription);
         if (!matches) {
@@ -224,11 +265,14 @@ public class WalletService {
         return new IdempotentTransactionResult(TransactionResponse.from(existing), true);
     }
 
-    private Category resolveTransferCategory(Long categoryId) {
-        if (categoryId == null) {
+    private Category resolveTransferCategory(Long categoryId, String automaticCategoryName) {
+        if (categoryId == null && automaticCategoryName == null) {
             return null;
         }
-        Category category = categoryRepository.findById(categoryId).orElseThrow(CategoryNotFoundException::new);
+        Category category = categoryId != null
+                ? categoryRepository.findById(categoryId).orElseThrow(CategoryNotFoundException::new)
+                : categoryRepository.findByNameIgnoreCase(automaticCategoryName)
+                        .orElseThrow(CategoryNotFoundException::new);
         if (INCOME_CATEGORY.equals(category.getName())) {
             throw new InvalidRequestException("Transfers must use an expense category");
         }

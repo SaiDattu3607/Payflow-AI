@@ -146,3 +146,21 @@ export interface MonthlyTrendResponse {
   throughMonth: string;
   trend: MonthlyTrendItem[];
 }
+
+export interface AiChatRequest {
+  question: string;
+  month: string;
+}
+
+export interface AiChatResponse {
+  answer: string;
+  generatedAt: string;
+}
+
+export interface AiInsightResponse {
+  id: string;
+  insight: string;
+  insightType: "MONTHLY_SUMMARY" | "BUDGET_SUGGESTION" | "SPENDING_PATTERN" | "UNUSUAL_SPENDING";
+  referenceMonth: string;
+  createdAt: string;
+}
